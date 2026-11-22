@@ -101,6 +101,9 @@ public interface ApiService {
     @POST("chat/messages")
     Call<ChatMessageDto> sendChatMessage(@Body Map<String, String> body);
 
+    @POST("chat/messages/seen")
+    Call<Map<String, Object>> markChatMessagesSeen(@Body Map<String, Object> body);
+
     @POST("chat/messages/{id}/react")
     Call<ChatMessageDto> reactToMessage(@Path("id") String messageId, @Body Map<String, String> body);
 

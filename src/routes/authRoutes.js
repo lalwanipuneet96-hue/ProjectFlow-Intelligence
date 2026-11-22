@@ -16,6 +16,7 @@ router.patch('/me/profile', authController.updateProfile);
 
 // Device Presence & Tokens
 router.post('/users/heartbeat', authController.heartbeat);
+router.post('/auth/heartbeat', authController.heartbeat);
 router.post('/users/fcm-token', notificationController.registerFcmToken);
 
 module.exports = router;

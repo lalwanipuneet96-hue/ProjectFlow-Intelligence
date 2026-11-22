@@ -20,8 +20,16 @@ import com.projectflow.android.data.local.WorkspaceEntity;
 import com.projectflow.android.data.repository.ProjectFlowRepository;
 import com.projectflow.android.service.NotificationSyncManager;
 import com.projectflow.android.ui.fragment.*;
-
 public class MainActivity extends AppCompatActivity {
+
+    public static final String TAG_HOME = "tab_home";
+    public static final String TAG_PROJECTS = "tab_projects";
+    public static final String TAG_TASKS = "tab_tasks";
+    public static final String TAG_TEAM = "tab_team";
+    public static final String TAG_PROFILE = "tab_profile";
+
+    private String currentTabTag = TAG_HOME;
+    private boolean isNavigatingInternally = false;
 
     private DrawerLayout drawerLayout;
     private NavigationView navigationView;
@@ -142,19 +150,21 @@ public class MainActivity extends AppCompatActivity {
             }
         });
 
+        // Persistent Tab Fragment Tags
         // Bottom Navigation (Screens 4, 5, 6, 10, More)
         bottomNav.setOnItemSelectedListener(item -> {
+            if (isNavigatingInternally) return true;
             int id = item.getItemId();
             if (id == R.id.nav_projects) {
-                loadFragment(new ProjectsFragment(), "Projects");
+                switchTab(TAG_PROJECTS, "Projects");
             } else if (id == R.id.nav_tasks) {
-                loadFragment(new TasksFragment(), "Tasks");
+                switchTab(TAG_TASKS, "Tasks");
             } else if (id == R.id.nav_team) {
-                loadFragment(new TeamFragment(), "Persons & Groups");
+                switchTab(TAG_TEAM, "Persons & Groups");
             } else if (id == R.id.nav_profile) {
-                loadFragment(new ProfileFragment(), "Profile & Settings");
+                switchTab(TAG_PROFILE, "Profile & Settings");
             } else {
-                loadFragment(new DashboardFragment(), "Dashboard");
+                switchTab(TAG_HOME, "Dashboard");
             }
             return true;
         });
@@ -163,31 +173,23 @@ public class MainActivity extends AppCompatActivity {
         navigationView.setNavigationItemSelectedListener(item -> {
             int id = item.getItemId();
             if (id == R.id.drawer_home) {
-                loadFragment(new DashboardFragment(), "Dashboard");
-                bottomNav.setSelectedItemId(R.id.nav_home);
+                switchTab(TAG_HOME, "Dashboard");
             } else if (id == R.id.drawer_projects) {
-                loadFragment(new ProjectsFragment(), "Projects");
-                bottomNav.setSelectedItemId(R.id.nav_projects);
+                switchTab(TAG_PROJECTS, "Projects");
             } else if (id == R.id.drawer_tasks) {
-                loadFragment(new TasksFragment(), "Tasks");
-                bottomNav.setSelectedItemId(R.id.nav_tasks);
+                switchTab(TAG_TASKS, "Tasks");
             } else if (id == R.id.drawer_team) {
-                loadFragment(new TeamFragment(), "Persons & Groups");
-                bottomNav.setSelectedItemId(R.id.nav_team);
+                switchTab(TAG_TEAM, "Persons & Groups");
             } else if (id == R.id.drawer_chat) {
-                loadFragment(new ChatFragment(), "Live Discussions & Chats");
+                navigateToFragment(new ChatFragment(), "Live Discussions & Chats");
             } else if (id == R.id.drawer_calendar) {
-                loadFragment(new CalendarFragment(), "Calendar");
+                navigateToFragment(new CalendarFragment(), "Calendar");
             } else if (id == R.id.drawer_reports) {
-                loadFragment(new ReportsFragment(), "Reports");
+                navigateToFragment(new ReportsFragment(), "Reports");
             } else if (id == R.id.drawer_notifications) {
-                loadFragment(new NotificationsFragment(), "Notifications");
-            } else if (id == R.id.drawer_profile) {
-                loadFragment(new ProfileFragment(), "Profile & Settings");
-                bottomNav.setSelectedItemId(R.id.nav_profile);
-            } else if (id == R.id.drawer_settings) {
-                loadFragment(new ProfileFragment(), "Profile & Settings");
-                bottomNav.setSelectedItemId(R.id.nav_profile);
+                navigateToFragment(new NotificationsFragment(), "Notifications");
+            } else if (id == R.id.drawer_profile || id == R.id.drawer_settings) {
+                switchTab(TAG_PROFILE, "Profile & Settings");
             }
 
             if (drawerLayout != null) {
@@ -199,7 +201,7 @@ public class MainActivity extends AppCompatActivity {
         // Initial default screen: Dashboard (Screen 4)
         if (savedInstanceState == null) {
             if (!handleIntent(getIntent())) {
-                loadFragment(new DashboardFragment(), "Dashboard");
+                switchTab(TAG_HOME, "Dashboard");
             }
         } else {
             handleIntent(getIntent());
@@ -207,22 +209,32 @@ public class MainActivity extends AppCompatActivity {
 
         // Synchronize Header Title & Bottom Nav on Back Stack Popping
         getSupportFragmentManager().addOnBackStackChangedListener(() -> {
-            Fragment current = getSupportFragmentManager().findFragmentById(R.id.fragment_container);
-            if (current instanceof TeamFragment) {
-                tvHeaderTitle.setText("Persons & Groups");
-                bottomNav.setSelectedItemId(R.id.nav_team);
-            } else if (current instanceof DashboardFragment) {
-                tvHeaderTitle.setText("Dashboard");
-                bottomNav.setSelectedItemId(R.id.nav_home);
-            } else if (current instanceof ProjectsFragment) {
-                tvHeaderTitle.setText("Projects");
-                bottomNav.setSelectedItemId(R.id.nav_projects);
-            } else if (current instanceof TasksFragment) {
-                tvHeaderTitle.setText("Tasks");
-                bottomNav.setSelectedItemId(R.id.nav_tasks);
-            } else if (current instanceof ProfileFragment) {
-                tvHeaderTitle.setText("Profile & Settings");
-                bottomNav.setSelectedItemId(R.id.nav_profile);
+            if (getSupportFragmentManager().getBackStackEntryCount() == 0) {
+                Fragment activeTab = getSupportFragmentManager().findFragmentByTag(currentTabTag);
+                if (activeTab != null && activeTab.isAdded()) {
+                    getSupportFragmentManager().beginTransaction().show(activeTab).commitAllowingStateLoss();
+                }
+                isNavigatingInternally = true;
+                try {
+                    if (TAG_HOME.equals(currentTabTag)) {
+                        tvHeaderTitle.setText("Dashboard");
+                        if (bottomNav != null) bottomNav.setSelectedItemId(R.id.nav_home);
+                    } else if (TAG_PROJECTS.equals(currentTabTag)) {
+                        tvHeaderTitle.setText("Projects");
+                        if (bottomNav != null) bottomNav.setSelectedItemId(R.id.nav_projects);
+                    } else if (TAG_TASKS.equals(currentTabTag)) {
+                        tvHeaderTitle.setText("Tasks");
+                        if (bottomNav != null) bottomNav.setSelectedItemId(R.id.nav_tasks);
+                    } else if (TAG_TEAM.equals(currentTabTag)) {
+                        tvHeaderTitle.setText("Persons & Groups");
+                        if (bottomNav != null) bottomNav.setSelectedItemId(R.id.nav_team);
+                    } else if (TAG_PROFILE.equals(currentTabTag)) {
+                        tvHeaderTitle.setText("Profile & Settings");
+                        if (bottomNav != null) bottomNav.setSelectedItemId(R.id.nav_profile);
+                    }
+                } finally {
+                    isNavigatingInternally = false;
+                }
             }
         });
 
@@ -281,7 +293,7 @@ public class MainActivity extends AppCompatActivity {
             }
             return true;
         } else if ("NOTIFICATIONS".equalsIgnoreCase(navigateTo)) {
-            loadFragment(new NotificationsFragment(), "Notifications");
+            navigateToFragment(new NotificationsFragment(), "Notifications");
             return true;
         } else if ("TASK".equalsIgnoreCase(navigateTo) || "TASKS".equalsIgnoreCase(navigateTo)) {
             String taskId = intent.getStringExtra("task_id");
@@ -293,8 +305,7 @@ public class MainActivity extends AppCompatActivity {
                 taskIntent.putExtra("task_priority", intent.getStringExtra("task_priority"));
                 startActivity(taskIntent);
             } else {
-                loadFragment(new TasksFragment(), "Tasks");
-                if (bottomNav != null) bottomNav.setSelectedItemId(R.id.nav_tasks);
+                switchTab(TAG_TASKS, "Tasks");
             }
             return true;
         } else if ("PROJECT".equalsIgnoreCase(navigateTo) || "PROJECTS".equalsIgnoreCase(navigateTo)) {
@@ -305,8 +316,7 @@ public class MainActivity extends AppCompatActivity {
                 projIntent.putExtra("project_name", intent.getStringExtra("project_name"));
                 startActivity(projIntent);
             } else {
-                loadFragment(new ProjectsFragment(), "Projects");
-                if (bottomNav != null) bottomNav.setSelectedItemId(R.id.nav_projects);
+                switchTab(TAG_PROJECTS, "Projects");
             }
             return true;
         }
@@ -315,19 +325,90 @@ public class MainActivity extends AppCompatActivity {
 
     public void navigateToFragment(Fragment fragment, String title) {
         tvHeaderTitle.setText(title);
-        getSupportFragmentManager().beginTransaction()
-                .setCustomAnimations(R.anim.slide_in_right, R.anim.slide_out_left)
-                .replace(R.id.fragment_container, fragment)
-                .addToBackStack(title)
-                .commit();
+        androidx.fragment.app.FragmentManager fm = getSupportFragmentManager();
+        androidx.fragment.app.FragmentTransaction transaction = fm.beginTransaction();
+        transaction.setCustomAnimations(R.anim.slide_in_right, R.anim.slide_out_left);
+
+        // Hide currently active tab fragment so it's not visible underneath
+        Fragment activeTab = fm.findFragmentByTag(currentTabTag);
+        if (activeTab != null && activeTab.isAdded()) {
+            transaction.hide(activeTab);
+        }
+
+        transaction.add(R.id.fragment_container, fragment);
+        transaction.addToBackStack(title);
+        transaction.commitAllowingStateLoss();
+    }
+
+    public void switchTab(String targetTag, String title) {
+        if (isNavigatingInternally) return;
+        isNavigatingInternally = true;
+        try {
+            tvHeaderTitle.setText(title);
+
+            androidx.fragment.app.FragmentManager fm = getSupportFragmentManager();
+
+            // If any detail fragments were on the back stack, pop all of them
+            if (fm.getBackStackEntryCount() > 0) {
+                fm.popBackStackImmediate(null, androidx.fragment.app.FragmentManager.POP_BACK_STACK_INCLUSIVE);
+            }
+
+            currentTabTag = targetTag;
+
+            androidx.fragment.app.FragmentTransaction transaction = fm.beginTransaction();
+
+            // All 5 tab tags
+            String[] allTabTags = {TAG_HOME, TAG_PROJECTS, TAG_TASKS, TAG_TEAM, TAG_PROFILE};
+            for (String tag : allTabTags) {
+                Fragment f = fm.findFragmentByTag(tag);
+                if (f != null && f.isAdded()) {
+                    if (tag.equals(targetTag)) {
+                        transaction.show(f);
+                    } else {
+                        transaction.hide(f);
+                    }
+                }
+            }
+
+            // If target fragment not added yet, instantiate & add
+            Fragment target = fm.findFragmentByTag(targetTag);
+            if (target == null) {
+                if (TAG_PROJECTS.equals(targetTag)) {
+                    target = new ProjectsFragment();
+                } else if (TAG_TASKS.equals(targetTag)) {
+                    target = new TasksFragment();
+                } else if (TAG_TEAM.equals(targetTag)) {
+                    target = new TeamFragment();
+                } else if (TAG_PROFILE.equals(targetTag)) {
+                    target = new ProfileFragment();
+                } else {
+                    target = new DashboardFragment();
+                }
+                transaction.add(R.id.fragment_container, target, targetTag);
+                transaction.show(target);
+            }
+
+            transaction.commitAllowingStateLoss();
+
+            // Sync bottomNav if needed
+            if (bottomNav != null) {
+                int navId = R.id.nav_home;
+                if (TAG_PROJECTS.equals(targetTag)) navId = R.id.nav_projects;
+                else if (TAG_TASKS.equals(targetTag)) navId = R.id.nav_tasks;
+                else if (TAG_TEAM.equals(targetTag)) navId = R.id.nav_team;
+                else if (TAG_PROFILE.equals(targetTag)) navId = R.id.nav_profile;
+
+                if (bottomNav.getSelectedItemId() != navId) {
+                    bottomNav.setSelectedItemId(navId);
+                }
+            }
+        } finally {
+            isNavigatingInternally = false;
+        }
     }
 
     private void loadFragment(Fragment fragment, String title) {
-        tvHeaderTitle.setText(title);
-        getSupportFragmentManager().beginTransaction()
-                .setCustomAnimations(R.anim.slide_in_right, R.anim.slide_out_left)
-                .replace(R.id.fragment_container, fragment)
-                .commit();
+        navigateToFragment(fragment, title);
     }
 
     @Override
@@ -351,12 +432,8 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
 
-        Fragment current = getSupportFragmentManager().findFragmentById(R.id.fragment_container);
-        if (!(current instanceof DashboardFragment)) {
-            loadFragment(new DashboardFragment(), "Dashboard");
-            if (bottomNav != null) {
-                bottomNav.setSelectedItemId(R.id.nav_home);
-            }
+        if (!TAG_HOME.equals(currentTabTag)) {
+            switchTab(TAG_HOME, "Dashboard");
             return;
         }
 

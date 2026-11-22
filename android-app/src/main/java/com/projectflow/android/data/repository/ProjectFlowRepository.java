@@ -19,6 +19,13 @@ public class ProjectFlowRepository {
     private final ApiService api;
     private final ExecutorService executor;
 
+    // High-performance In-Memory Enterprise Caches (Instant Tab Switching, Zero Reloads)
+    private static final List<TeamMemberDto> sTeamCache = new java.util.concurrent.CopyOnWriteArrayList<>();
+    private static final List<ChatGroupDto> sGroupsCache = new java.util.concurrent.CopyOnWriteArrayList<>();
+    private static final Map<String, List<ChatMessageDto>> sChannelMessagesCache = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final List<ChatMessageDto> sAllMessagesCache = new java.util.concurrent.CopyOnWriteArrayList<>();
+    private static volatile ReportSummaryDto sReportSummaryCache = null;
+
     public ProjectFlowRepository(Context context) {
         this.context = context.getApplicationContext();
         this.db = AppDatabase.getInstance(context);
@@ -95,7 +102,6 @@ public class ProjectFlowRepository {
                                 dto.teamId, dto.teamName
                         ));
                     }
-                    db.projectDao().deleteAll();
                     db.projectDao().insertAll(entities);
                 }
             } catch (Exception e) {
@@ -163,7 +169,6 @@ public class ProjectFlowRepository {
                                 dto.teamId, dto.teamName
                         ));
                     }
-                    db.taskDao().deleteAll();
                     db.taskDao().insertAll(entities);
                 }
             } catch (Exception e) {
@@ -308,16 +313,21 @@ public class ProjectFlowRepository {
     }
 
     public void fetchTeam(DataCallback<List<TeamMemberDto>> callback) {
+        if (!sTeamCache.isEmpty() && callback != null) {
+            callback.onData(new ArrayList<>(sTeamCache));
+        }
         executor.execute(() -> {
             try {
                 Response<List<TeamMemberDto>> resp = api.getTeam().execute();
                 if (resp.isSuccessful() && resp.body() != null) {
+                    sTeamCache.clear();
+                    sTeamCache.addAll(resp.body());
                     if (callback != null) callback.onData(resp.body());
                 } else {
-                    if (callback != null) callback.onError("Failed to load team");
+                    if (callback != null && sTeamCache.isEmpty()) callback.onError("Failed to load team");
                 }
             } catch (Exception e) {
-                if (callback != null) callback.onError(e.getMessage());
+                if (callback != null && sTeamCache.isEmpty()) callback.onError(e.getMessage());
             }
         });
     }
@@ -371,16 +381,21 @@ public class ProjectFlowRepository {
     }
 
     public void fetchChatGroups(DataCallback<List<ChatGroupDto>> callback) {
+        if (!sGroupsCache.isEmpty() && callback != null) {
+            callback.onData(new ArrayList<>(sGroupsCache));
+        }
         executor.execute(() -> {
             try {
                 Response<List<ChatGroupDto>> resp = api.getChatGroups().execute();
                 if (resp.isSuccessful() && resp.body() != null) {
+                    sGroupsCache.clear();
+                    sGroupsCache.addAll(resp.body());
                     if (callback != null) callback.onData(resp.body());
                 } else {
-                    if (callback != null) callback.onError("Failed to load chat groups");
+                    if (callback != null && sGroupsCache.isEmpty()) callback.onError("Failed to load chat groups");
                 }
             } catch (Exception e) {
-                if (callback != null) callback.onError(e.getMessage());
+                if (callback != null && sGroupsCache.isEmpty()) callback.onError(e.getMessage());
             }
         });
     }
@@ -396,6 +411,7 @@ public class ProjectFlowRepository {
                 body.put("creatorEmail", creatorEmail != null ? creatorEmail : "");
                 Response<ChatGroupDto> resp = api.createChatGroup(body).execute();
                 if (resp.isSuccessful() && resp.body() != null) {
+                    sGroupsCache.add(resp.body());
                     if (callback != null) callback.onData(resp.body());
                 } else {
                     String err = "Failed to create group";
@@ -411,16 +427,21 @@ public class ProjectFlowRepository {
     }
 
     public void fetchAllChatMessages(DataCallback<List<ChatMessageDto>> callback) {
+        if (!sAllMessagesCache.isEmpty() && callback != null) {
+            callback.onData(new ArrayList<>(sAllMessagesCache));
+        }
         executor.execute(() -> {
             try {
                 Response<List<ChatMessageDto>> resp = api.getChatMessages().execute();
                 if (resp.isSuccessful() && resp.body() != null) {
+                    sAllMessagesCache.clear();
+                    sAllMessagesCache.addAll(resp.body());
                     if (callback != null) callback.onData(resp.body());
                 } else {
-                    if (callback != null) callback.onError("Failed to load chat messages");
+                    if (callback != null && sAllMessagesCache.isEmpty()) callback.onError("Failed to load chat messages");
                 }
             } catch (Exception e) {
-                if (callback != null) callback.onError(e.getMessage());
+                if (callback != null && sAllMessagesCache.isEmpty()) callback.onError(e.getMessage());
             }
         });
     }
@@ -430,16 +451,26 @@ public class ProjectFlowRepository {
     }
 
     public void fetchChatMessagesByChannel(String channel, DataCallback<List<ChatMessageDto>> callback) {
+        if (channel != null && sChannelMessagesCache.containsKey(channel) && callback != null) {
+            callback.onData(new ArrayList<>(sChannelMessagesCache.get(channel)));
+        }
         executor.execute(() -> {
             try {
                 Response<List<ChatMessageDto>> resp = api.getChatMessagesByChannel(channel).execute();
                 if (resp.isSuccessful() && resp.body() != null) {
+                    if (channel != null) {
+                        sChannelMessagesCache.put(channel, resp.body());
+                    }
                     if (callback != null) callback.onData(resp.body());
                 } else {
-                    if (callback != null) callback.onError("Failed to load chat messages");
+                    if (callback != null && (channel == null || !sChannelMessagesCache.containsKey(channel))) {
+                        callback.onError("Failed to load chat messages");
+                    }
                 }
             } catch (Exception e) {
-                if (callback != null) callback.onError(e.getMessage());
+                if (callback != null && (channel == null || !sChannelMessagesCache.containsKey(channel))) {
+                    callback.onError(e.getMessage());
+                }
             }
         });
     }
@@ -495,6 +526,18 @@ public class ProjectFlowRepository {
         });
     }
 
+    public void markChatMessagesSeen(String channel, Runnable onDone) {
+        if (channel == null) return;
+        executor.execute(() -> {
+            try {
+                Map<String, Object> body = new HashMap<>();
+                body.put("channel", channel);
+                api.markChatMessagesSeen(body).execute();
+            } catch (Exception ignored) {}
+            if (onDone != null) onDone.run();
+        });
+    }
+
     public void fetchTeams(DataCallback<List<TeamGroupDto>> callback) {
         executor.execute(() -> {
             try {
@@ -511,16 +554,20 @@ public class ProjectFlowRepository {
     }
 
     public void fetchReportSummary(DataCallback<ReportSummaryDto> callback) {
+        if (sReportSummaryCache != null && callback != null) {
+            callback.onData(sReportSummaryCache);
+        }
         executor.execute(() -> {
             try {
                 Response<ReportSummaryDto> resp = api.getReportSummary().execute();
                 if (resp.isSuccessful() && resp.body() != null) {
+                    sReportSummaryCache = resp.body();
                     if (callback != null) callback.onData(resp.body());
                 } else {
-                    if (callback != null) callback.onError("Failed to fetch report summary");
+                    if (callback != null && sReportSummaryCache == null) callback.onError("Failed to fetch report summary");
                 }
             } catch (Exception e) {
-                if (callback != null) callback.onError(e.getMessage());
+                if (callback != null && sReportSummaryCache == null) callback.onError(e.getMessage());
             }
         });
     }

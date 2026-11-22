@@ -74,6 +74,23 @@ public class ProjectsFragment extends Fragment {
             userSquads.add("design-group");
         }
 
+        adapter = new ProjectAdapter(project -> {
+            Intent intent = new Intent(requireContext(), ProjectDetailsActivity.class);
+            intent.putExtra("project_id", project.id);
+            intent.putExtra("project_name", project.name);
+            intent.putExtra("project_code", project.code);
+            intent.putExtra("project_desc", project.description);
+            intent.putExtra("project_target", project.targetDate);
+            intent.putExtra("project_status", project.status);
+            intent.putExtra("project_assignee_name", project.assigneeName);
+            intent.putExtra("project_assignee_email", project.assigneeEmail);
+            intent.putExtra("project_team_name", project.teamName);
+            startActivity(intent);
+        });
+
+        rvProjects.setLayoutManager(new LinearLayoutManager(requireContext()));
+        rvProjects.setAdapter(adapter);
+
         repository.fetchChatGroups(new ProjectFlowRepository.DataCallback<List<com.projectflow.android.data.remote.model.DtoModels.ChatGroupDto>>() {
             @Override
             public void onData(List<com.projectflow.android.data.remote.model.DtoModels.ChatGroupDto> groups) {
@@ -95,23 +112,6 @@ public class ProjectsFragment extends Fragment {
             @Override
             public void onError(String message) {}
         });
-
-        adapter = new ProjectAdapter(project -> {
-            Intent intent = new Intent(requireContext(), ProjectDetailsActivity.class);
-            intent.putExtra("project_id", project.id);
-            intent.putExtra("project_name", project.name);
-            intent.putExtra("project_code", project.code);
-            intent.putExtra("project_desc", project.description);
-            intent.putExtra("project_target", project.targetDate);
-            intent.putExtra("project_status", project.status);
-            intent.putExtra("project_assignee_name", project.assigneeName);
-            intent.putExtra("project_assignee_email", project.assigneeEmail);
-            intent.putExtra("project_team_name", project.teamName);
-            startActivity(intent);
-        });
-
-        rvProjects.setLayoutManager(new LinearLayoutManager(requireContext()));
-        rvProjects.setAdapter(adapter);
 
         etSearchProjects.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
@@ -199,7 +199,9 @@ public class ProjectsFragment extends Fragment {
 
             filtered.add(p);
         }
-        adapter.setProjects(filtered);
+        if (adapter != null) {
+            adapter.setProjects(filtered);
+        }
     }
 
     private void showCreateProjectDialog() {

@@ -104,6 +104,21 @@ async function getMessages(req, res) {
 
   if (channel && channel !== 'all') {
     list = list.filter(m => m.channel === channel);
+    // Auto-mark incoming messages in this active channel as seen by reqEmail
+    if (reqEmail) {
+      list.forEach(m => {
+        const sEmail = (m.senderEmail || '').toLowerCase();
+        if (sEmail && sEmail !== reqEmail) {
+          if (!m.seenBy) m.seenBy = sEmail ? [sEmail] : [];
+          if (!m.seenBy.includes(reqEmail)) {
+            m.seenBy.push(reqEmail);
+            m.seen = true;
+            m.seenAt = new Date().toISOString();
+            m.status = 'seen';
+          }
+        }
+      });
+    }
   } else if (reqEmail) {
     // When syncing 'all', only return public channels, groups, and DMs involving this user
     list = list.filter(m => {
@@ -120,14 +135,48 @@ async function getMessages(req, res) {
       (m.senderEmail && u.email?.toLowerCase() === m.senderEmail?.toLowerCase()) || 
       (m.senderName && u.fullName?.toLowerCase() === m.senderName?.toLowerCase())
     );
+    const authorEmail = (m.senderEmail || (matchedUser ? matchedUser.email : 'admin@projectflow.io')).toLowerCase();
+    const seenByList = Array.isArray(m.seenBy) ? m.seenBy : (m.seen ? [authorEmail, 'recipient'] : [authorEmail]);
+    const isSeenByOthers = !!m.seen || seenByList.some(e => e.toLowerCase() !== authorEmail);
+
     return {
       ...m,
       senderName: m.senderName || (matchedUser ? matchedUser.fullName : 'Team Member'),
       senderEmail: m.senderEmail || (matchedUser ? matchedUser.email : 'admin@projectflow.io'),
-      senderRole: m.senderRole || (matchedUser ? matchedUser.role : 'ADMINISTRATOR')
+      senderRole: m.senderRole || (matchedUser ? matchedUser.role : 'ADMINISTRATOR'),
+      seen: isSeenByOthers,
+      seenBy: seenByList,
+      seenAt: m.seenAt || (isSeenByOthers ? (m.createdAt || new Date().toISOString()) : null),
+      status: isSeenByOthers ? 'seen' : 'sent'
     };
   });
   res.json(enriched);
+}
+
+async function markMessagesSeen(req, res) {
+  const { channel, messageIds } = req.body || {};
+  const reqEmail = (req.headers['x-user-email'] || req.query.userEmail || (req.user && req.user.email) || '').trim().toLowerCase();
+  let count = 0;
+
+  if (reqEmail) {
+    (store.messages || []).forEach(m => {
+      const sEmail = (m.senderEmail || '').toLowerCase();
+      const matchesChannel = !channel || m.channel === channel;
+      const matchesIds = !messageIds || (Array.isArray(messageIds) && messageIds.includes(m.id));
+      if (matchesChannel && matchesIds && sEmail !== reqEmail) {
+        if (!m.seenBy) m.seenBy = sEmail ? [sEmail] : [];
+        if (!m.seenBy.includes(reqEmail)) {
+          m.seenBy.push(reqEmail);
+          m.seen = true;
+          m.seenAt = new Date().toISOString();
+          m.status = 'seen';
+          count++;
+        }
+      }
+    });
+  }
+
+  res.json({ success: true, markedCount: count });
 }
 
 async function sendMessage(req, res) {
@@ -155,6 +204,10 @@ async function sendMessage(req, res) {
     content: content || '',
     channel: targetChannel,
     reactions: { '👍': 0, '❤️': 0, '🚀': 0, '🔥': 0, '🎯': 0 },
+    seen: false,
+    seenBy: [finalEmail.toLowerCase()],
+    seenAt: null,
+    status: 'sent',
     createdAt: new Date().toISOString()
   };
   (store.messages = store.messages || []).push(msg);
@@ -224,6 +277,7 @@ module.exports = {
   createGroup,
   getChannels,
   getMessages,
+  markMessagesSeen,
   sendMessage,
   reactMessage
 };

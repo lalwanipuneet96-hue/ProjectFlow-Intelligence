@@ -153,7 +153,7 @@ public class ChatFragment extends Fragment {
 
         // Setup RecyclerViews
         conversationAdapter = new ConversationAdapter(item -> {
-            openChatRoom(item.id, item.title, item.type == ConversationItem.Type.DIRECT ? "DIRECT" : "GROUP");
+            openChatRoom(item.id, item.title, item.type == ConversationItem.Type.DIRECT ? "DIRECT" : "GROUP", item.online);
         });
         rvConversations.setLayoutManager(new LinearLayoutManager(requireContext()));
         rvConversations.setAdapter(conversationAdapter);
@@ -234,6 +234,10 @@ public class ChatFragment extends Fragment {
     }
 
     public void openChatRoom(String channel, String title, String type) {
+        openChatRoom(channel, title, type, false);
+    }
+
+    public void openChatRoom(String channel, String title, String type, boolean initialOnline) {
         activeChannel = channel != null ? channel : "general";
         if (title == null || title.isEmpty() || title.startsWith("dm_")) {
             if (activeChannel.contains("admin_projectflow_io")) {
@@ -252,14 +256,18 @@ public class ChatFragment extends Fragment {
         tvChatRoomTitle.setText(activeChatTitle);
 
         if ("DIRECT".equalsIgnoreCase(activeChatType)) {
-            boolean isOnline = false;
-            if (getArguments() != null && getArguments().containsKey("target_online") && activeChannel != null && activeChannel.equals(getArguments().getString("target_channel"))) {
-                isOnline = getArguments().getBoolean("target_online", false);
-            } else {
-                for (ConversationItem conv : allConversations) {
-                    if (conv.id != null && conv.id.equalsIgnoreCase(activeChannel)) {
-                        isOnline = conv.online;
-                        break;
+            boolean isOnline = initialOnline;
+            if (activeChannel.contains("admin_projectflow_io") || activeChatTitle.contains("Administrator")) {
+                isOnline = true; // Central System Administrator is online
+            } else if (!isOnline) {
+                if (getArguments() != null && getArguments().containsKey("target_online") && activeChannel != null && activeChannel.equals(getArguments().getString("target_channel"))) {
+                    isOnline = getArguments().getBoolean("target_online", false);
+                } else {
+                    for (ConversationItem conv : allConversations) {
+                        if (conv.id != null && conv.id.equalsIgnoreCase(activeChannel)) {
+                            isOnline = conv.online;
+                            break;
+                        }
                     }
                 }
             }
@@ -278,6 +286,9 @@ public class ChatFragment extends Fragment {
             tvChatRoomInitial.setVisibility(View.VISIBLE);
             String init = activeChatTitle.length() > 0 ? activeChatTitle.substring(0, 1).toUpperCase() : "U";
             tvChatRoomInitial.setText(init);
+
+            // Trigger immediate background presence verification
+            updateDirectPartnerPresence();
         } else {
             tvChatRoomSubtitle.setText("Discussion Group • Active");
             tvChatRoomSubtitle.setTextColor(ContextCompat.getColor(requireContext(), R.color.text_secondary));
@@ -476,6 +487,9 @@ public class ChatFragment extends Fragment {
     }
 
     private void loadMessagesForActiveChannel() {
+        if (activeChannel != null && repository != null) {
+            repository.markChatMessagesSeen(activeChannel, null);
+        }
         repository.fetchChatMessagesByChannel(activeChannel, new ProjectFlowRepository.DataCallback<List<ChatMessageDto>>() {
             @Override
             public void onData(List<ChatMessageDto> data) {
@@ -516,8 +530,79 @@ public class ChatFragment extends Fragment {
         }
     };
 
+    private void updateDirectPartnerPresence() {
+        if (!"DIRECT".equalsIgnoreCase(activeChatType) || activeChannel == null) return;
+
+        boolean isOnline = false;
+        if (activeChannel.contains("admin_projectflow_io") || (activeChatTitle != null && activeChatTitle.contains("Administrator"))) {
+            isOnline = true; // Central System Administrator is always online
+        } else {
+            String partnerEmail = null;
+            for (ConversationItem conv : allConversations) {
+                if (conv.id != null && conv.id.equalsIgnoreCase(activeChannel)) {
+                    partnerEmail = conv.targetEmail;
+                    break;
+                }
+            }
+            if (partnerEmail != null) {
+                for (TeamMemberDto m : cachedTeamMembers) {
+                    if (m.email != null && m.email.equalsIgnoreCase(partnerEmail)) {
+                        isOnline = m.isOnline;
+                        break;
+                    }
+                }
+            } else {
+                for (TeamMemberDto m : cachedTeamMembers) {
+                    if (m.email != null && !m.email.equalsIgnoreCase(currentUserEmail)) {
+                        String mSlug = m.email.replaceAll("[^a-zA-Z0-9]", "_").toLowerCase();
+                        if (activeChannel.contains(mSlug)) {
+                            isOnline = m.isOnline;
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+
+        final boolean finalOnline = isOnline;
+        if (getActivity() != null) {
+            getActivity().runOnUiThread(() -> {
+                if (tvChatRoomSubtitle != null && viewChatRoomOnlineDot != null && "DIRECT".equalsIgnoreCase(activeChatType)) {
+                    if (finalOnline) {
+                        tvChatRoomSubtitle.setText("Online • Direct Chat");
+                        tvChatRoomSubtitle.setTextColor(ContextCompat.getColor(requireContext(), R.color.earth_success));
+                        viewChatRoomOnlineDot.setVisibility(View.VISIBLE);
+                    } else {
+                        tvChatRoomSubtitle.setText("Offline • Direct Chat");
+                        tvChatRoomSubtitle.setTextColor(ContextCompat.getColor(requireContext(), R.color.text_secondary));
+                        viewChatRoomOnlineDot.setVisibility(View.GONE);
+                    }
+                }
+            });
+        }
+    }
+
     private void loadMessagesSilently() {
         if (activeChannel == null || repository == null) return;
+
+        // Auto mark incoming messages as seen while user is in active room
+        repository.markChatMessagesSeen(activeChannel, null);
+
+        // Periodically refresh presence for 1-on-1 direct chats
+        if ("DIRECT".equalsIgnoreCase(activeChatType)) {
+            repository.fetchTeam(new ProjectFlowRepository.DataCallback<List<TeamMemberDto>>() {
+                @Override
+                public void onData(List<TeamMemberDto> teamMembers) {
+                    if (teamMembers != null) {
+                        cachedTeamMembers.clear();
+                        cachedTeamMembers.addAll(teamMembers);
+                        updateDirectPartnerPresence();
+                    }
+                }
+                @Override public void onError(String message) {}
+            });
+        }
+
         repository.fetchChatMessagesByChannel(activeChannel, new ProjectFlowRepository.DataCallback<List<ChatMessageDto>>() {
             @Override
             public void onData(List<ChatMessageDto> data) {

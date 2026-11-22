@@ -200,7 +200,7 @@ public class DashboardFragment extends Fragment {
 
         btnViewAllProjects.setOnClickListener(v -> {
             if (getActivity() instanceof MainActivity) {
-                ((MainActivity) getActivity()).navigateToFragment(new ProjectsFragment(), "Projects");
+                ((MainActivity) getActivity()).switchTab(MainActivity.TAG_PROJECTS, "Projects");
             }
         });
 
@@ -214,7 +214,7 @@ public class DashboardFragment extends Fragment {
         if (ivUserAvatar != null) {
             ivUserAvatar.setOnClickListener(v -> {
                 if (getActivity() instanceof MainActivity) {
-                    ((MainActivity) getActivity()).navigateToFragment(new ProfileFragment(), "Profile");
+                    ((MainActivity) getActivity()).switchTab(MainActivity.TAG_PROFILE, "Profile & Settings");
                 }
             });
         }
@@ -223,7 +223,7 @@ public class DashboardFragment extends Fragment {
         if (cardTotalProjects != null) {
             cardTotalProjects.setOnClickListener(v -> {
                 if (getActivity() instanceof MainActivity) {
-                    ((MainActivity) getActivity()).navigateToFragment(new ProjectsFragment(), "Projects");
+                    ((MainActivity) getActivity()).switchTab(MainActivity.TAG_PROJECTS, "Projects");
                 }
             });
         }
@@ -231,7 +231,7 @@ public class DashboardFragment extends Fragment {
         if (cardTotalTasks != null) {
             cardTotalTasks.setOnClickListener(v -> {
                 if (getActivity() instanceof MainActivity) {
-                    ((MainActivity) getActivity()).navigateToFragment(new TasksFragment(), "Tasks");
+                    ((MainActivity) getActivity()).switchTab(MainActivity.TAG_TASKS, "Tasks");
                 }
             });
         }
@@ -239,7 +239,7 @@ public class DashboardFragment extends Fragment {
         if (cardCompletedTasks != null) {
             cardCompletedTasks.setOnClickListener(v -> {
                 if (getActivity() instanceof MainActivity) {
-                    ((MainActivity) getActivity()).navigateToFragment(new TasksFragment(), "Tasks");
+                    ((MainActivity) getActivity()).switchTab(MainActivity.TAG_TASKS, "Tasks");
                 }
             });
         }
@@ -247,7 +247,7 @@ public class DashboardFragment extends Fragment {
         if (cardPendingTasks != null) {
             cardPendingTasks.setOnClickListener(v -> {
                 if (getActivity() instanceof MainActivity) {
-                    ((MainActivity) getActivity()).navigateToFragment(new TasksFragment(), "Tasks");
+                    ((MainActivity) getActivity()).switchTab(MainActivity.TAG_TASKS, "Tasks");
                 }
             });
         }
@@ -255,7 +255,7 @@ public class DashboardFragment extends Fragment {
         // Status Chips Click Navigation to Tasks
         View.OnClickListener openTasks = v -> {
             if (getActivity() instanceof MainActivity) {
-                ((MainActivity) getActivity()).navigateToFragment(new TasksFragment(), "Tasks");
+                ((MainActivity) getActivity()).switchTab(MainActivity.TAG_TASKS, "Tasks");
             }
         };
         if (chipDone != null) chipDone.setOnClickListener(openTasks);

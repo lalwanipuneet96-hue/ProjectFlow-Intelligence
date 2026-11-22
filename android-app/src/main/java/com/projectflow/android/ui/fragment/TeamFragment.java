@@ -190,10 +190,45 @@ public class TeamFragment extends Fragment {
         applyFilter();
     }
 
+    private final android.os.Handler teamPollHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable teamPollRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (!isResumed() || getActivity() == null) return;
+            loadTeamDataSilently();
+            teamPollHandler.postDelayed(this, 4000);
+        }
+    };
+
+    private void loadTeamDataSilently() {
+        if (repository == null) return;
+        repository.fetchTeam(new ProjectFlowRepository.DataCallback<List<TeamMemberDto>>() {
+            @Override
+            public void onData(List<TeamMemberDto> data) {
+                if (getActivity() != null && data != null) {
+                    getActivity().runOnUiThread(() -> {
+                        fullTeamList.clear();
+                        fullTeamList.addAll(data);
+                        applyFilter();
+                    });
+                }
+            }
+            @Override public void onError(String message) {}
+        });
+    }
+
     @Override
     public void onResume() {
         super.onResume();
         loadAllData();
+        teamPollHandler.removeCallbacks(teamPollRunnable);
+        teamPollHandler.postDelayed(teamPollRunnable, 4000);
+    }
+
+    @Override
+    public void onPause() {
+        super.onPause();
+        teamPollHandler.removeCallbacks(teamPollRunnable);
     }
 
     private void loadAllData() {
@@ -247,7 +282,9 @@ public class TeamFragment extends Fragment {
                                 ));
                             }
                         }
-                        squadAdapter.setItems(squadItems);
+                        if (squadAdapter != null) {
+                            squadAdapter.setItems(squadItems);
+                        }
                         if (squadItems.isEmpty()) {
                             rvSquadDiscussions.setVisibility(View.GONE);
                             llEmptyDiscussions.setVisibility(View.VISIBLE);
@@ -340,7 +377,9 @@ public class TeamFragment extends Fragment {
             }
         }
 
-        adapter.setMembers(filtered);
+        if (adapter != null) {
+            adapter.setMembers(filtered);
+        }
 
         if (filtered.isEmpty()) {
             rvTeamMembers.setVisibility(View.GONE);

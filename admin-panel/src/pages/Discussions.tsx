@@ -40,6 +40,10 @@ interface ChatMessage {
   content: string;
   messageType?: string;
   createdAt: string;
+  seen?: boolean;
+  seenBy?: string[];
+  seenAt?: string;
+  status?: string;
   reactions?: Record<string, string[]>;
 }
 
@@ -445,7 +449,17 @@ export const Discussions: React.FC<DiscussionsProps> = ({ initialChannel, initia
                     <span className="text-[10px] text-[#78866B]">
                       {formatMessageTime(m.createdAt)}
                     </span>
-                    {isMe && <span className="text-[10px] text-[#56664C] font-bold">✓✓</span>}
+                    {isMe && (
+                      (m.seen || (m.seenBy && m.seenBy.length > 1) || m.status === 'seen') ? (
+                        <span className="text-[11px] text-[#2563EB] font-bold ml-1 flex items-center" title="Seen">
+                          ✓✓
+                        </span>
+                      ) : (
+                        <span className="text-[11px] text-[#9CA3AF] font-bold ml-1 flex items-center" title="Sent (Unseen)">
+                          ✓
+                        </span>
+                      )
+                    )}
                   </div>
 
                   {/* Speech Bubble */}

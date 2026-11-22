@@ -130,6 +130,10 @@ public class DtoModels {
         public String content;
         public String channel;
         public java.util.Map<String, Integer> reactions;
+        public boolean seen;
+        public List<String> seenBy;
+        public String seenAt;
+        public String status;
         public String createdAt;
     }
 

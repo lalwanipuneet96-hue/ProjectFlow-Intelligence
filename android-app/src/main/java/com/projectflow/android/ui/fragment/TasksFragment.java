@@ -71,6 +71,25 @@ public class TasksFragment extends Fragment {
             userSquads.add("design-group");
         }
 
+        adapter = new TaskAdapter(task -> {
+            Intent intent = new Intent(requireContext(), TaskDetailsActivity.class);
+            intent.putExtra("task_id", task.id);
+            intent.putExtra("task_title", task.title);
+            intent.putExtra("task_desc", task.description);
+            intent.putExtra("task_priority", task.priority);
+            intent.putExtra("task_status", task.statusCategory);
+            intent.putExtra("task_due", task.dueDate);
+            intent.putExtra("task_progress", task.progressPercent);
+            intent.putExtra("task_project_id", task.projectId);
+            intent.putExtra("task_assignee_name", task.assigneeName);
+            intent.putExtra("task_assignee_email", task.assigneeEmail);
+            intent.putExtra("task_team_name", task.teamName);
+            startActivity(intent);
+        });
+
+        rvTasks.setLayoutManager(new LinearLayoutManager(requireContext()));
+        rvTasks.setAdapter(adapter);
+
         repository.fetchChatGroups(new ProjectFlowRepository.DataCallback<List<com.projectflow.android.data.remote.model.DtoModels.ChatGroupDto>>() {
             @Override
             public void onData(List<com.projectflow.android.data.remote.model.DtoModels.ChatGroupDto> groups) {
@@ -92,25 +111,6 @@ public class TasksFragment extends Fragment {
             @Override
             public void onError(String message) {}
         });
-
-        adapter = new TaskAdapter(task -> {
-            Intent intent = new Intent(requireContext(), TaskDetailsActivity.class);
-            intent.putExtra("task_id", task.id);
-            intent.putExtra("task_title", task.title);
-            intent.putExtra("task_desc", task.description);
-            intent.putExtra("task_priority", task.priority);
-            intent.putExtra("task_status", task.statusCategory);
-            intent.putExtra("task_due", task.dueDate);
-            intent.putExtra("task_progress", task.progressPercent);
-            intent.putExtra("task_project_id", task.projectId);
-            intent.putExtra("task_assignee_name", task.assigneeName);
-            intent.putExtra("task_assignee_email", task.assigneeEmail);
-            intent.putExtra("task_team_name", task.teamName);
-            startActivity(intent);
-        });
-
-        rvTasks.setLayoutManager(new LinearLayoutManager(requireContext()));
-        rvTasks.setAdapter(adapter);
 
         etSearchTasks.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
@@ -207,7 +207,9 @@ public class TasksFragment extends Fragment {
             filtered.add(t);
         }
 
-        adapter.setTasks(filtered);
-        rvTasks.scheduleLayoutAnimation();
+        if (adapter != null) {
+            adapter.setTasks(filtered);
+            if (rvTasks != null) rvTasks.scheduleLayoutAnimation();
+        }
     }
 }

@@ -133,6 +133,31 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             if (vh.tvHeaderTimestamp != null) vh.tvHeaderTimestamp.setText(timeStr);
             if (vh.tvTimestamp != null) vh.tvTimestamp.setText(timeStr);
 
+            boolean isSeen = msg.seen || (msg.seenBy != null && msg.seenBy.size() > 1) || "seen".equalsIgnoreCase(msg.status);
+            int seenBlueColor = android.graphics.Color.parseColor("#38BDF8"); // WhatsApp / Sky Blue
+            int unseenGreyColor = androidx.core.content.ContextCompat.getColor(vh.itemView.getContext(), R.color.text_muted);
+            int bubbleUnseenColor = androidx.core.content.ContextCompat.getColor(vh.itemView.getContext(), R.color.secondary_sand);
+
+            if (vh.tvMessageTick != null) {
+                if (isSeen) {
+                    vh.tvMessageTick.setText("✓✓");
+                    vh.tvMessageTick.setTextColor(seenBlueColor);
+                } else {
+                    vh.tvMessageTick.setText("✓");
+                    vh.tvMessageTick.setTextColor(unseenGreyColor);
+                }
+            }
+
+            if (vh.tvBubbleTick != null) {
+                if (isSeen) {
+                    vh.tvBubbleTick.setText("✓✓");
+                    vh.tvBubbleTick.setTextColor(seenBlueColor);
+                } else {
+                    vh.tvBubbleTick.setText("✓");
+                    vh.tvBubbleTick.setTextColor(bubbleUnseenColor);
+                }
+            }
+
             vh.btnReactLike.setText("👍 " + likeCount);
             vh.btnReactRocket.setText("🚀 " + rocketCount);
             vh.btnReactFire.setText("🔥 " + fireCount);
@@ -237,6 +262,7 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
 
     static class OutgoingViewHolder extends RecyclerView.ViewHolder {
         TextView tvSenderName, tvSenderRole, tvHeaderTimestamp, tvContent, tvTimestamp;
+        TextView tvMessageTick, tvBubbleTick;
         TextView btnReactLike, btnReactRocket, btnReactFire;
 
         OutgoingViewHolder(@NonNull View itemView) {
@@ -246,6 +272,8 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             tvHeaderTimestamp = itemView.findViewById(R.id.tvHeaderTimestamp);
             tvContent = itemView.findViewById(R.id.tvMessageContent);
             tvTimestamp = itemView.findViewById(R.id.tvTimestamp);
+            tvMessageTick = itemView.findViewById(R.id.tvMessageTick);
+            tvBubbleTick = itemView.findViewById(R.id.tvBubbleTick);
             btnReactLike = itemView.findViewById(R.id.btnReactLike);
             btnReactRocket = itemView.findViewById(R.id.btnReactRocket);
             btnReactFire = itemView.findViewById(R.id.btnReactFire);

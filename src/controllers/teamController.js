@@ -27,7 +27,11 @@ async function getTeamMembers(req, res) {
   const team = store.users.map(u => {
     const emailKey = (u.email || '').toLowerCase();
     const lastActive = store.activeSessions ? store.activeSessions[emailKey] : 0;
-    const isOnline = !!(lastActive && (now - lastActive < 180000)) || (!!callerEmail && callerEmail === emailKey);
+    // Central System Administrator service is always online while server is operational
+    const isAdminAccount = emailKey === 'admin@projectflow.io' || (u.role && u.role.toUpperCase() === 'ADMINISTRATOR');
+    const isRecent = !!(lastActive && (now - lastActive < 300000));
+    const isCaller = !!(callerEmail && callerEmail === emailKey);
+    const isOnline = isAdminAccount || isRecent || isCaller;
     return {
       id: u.id,
       email: u.email,
